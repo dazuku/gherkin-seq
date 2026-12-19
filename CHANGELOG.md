@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: a diagram or rules file with a very long run of spaces could take
+  seconds or minutes to read. The same input now takes milliseconds.
+- A rule message with only spaces after the colon is now an error. It used to
+  draw an arrow without text.
+
 ## 0.2.1
 
 - No code changes. The first version published from GitHub, with provenance.

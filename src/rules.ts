@@ -5,14 +5,15 @@ import { isSafeId, type Arrow, type Element, type Keyword, type Message, type Pa
 const TYPES: Record<string, string> = {
   string: '"([^"]*)"',
   int: '(-?\\d+)',
-  float: '(-?\\d*\\.?\\d+)',
+  float: '(-?(?:\\d+(?:\\.\\d+)?|\\.\\d+))',
   word: '(\\S+)',
 }
 
 const PLACEHOLDER = /\{(\w+)(?::(\w+))?\}/g
-const MESSAGE = /^\s*(\{\w+\}|\w+)\s*(-->>|->>)\s*(\{\w+\}|\w+)\s*:\s*(.+?)\s*$/
+/** Matched against trimmed text. The `\S` keeps long runs of spaces fast. */
+const MESSAGE = /^(\{\w+\}|\w+)\s*(-->>|->>)\s*(\{\w+\}|\w+)\s*:\s*(\S.*)$/
 /** As `MESSAGE`, but `*` may stand for a participant. */
-const NEAR = /^\s*(\{\w+\}|\w+|\*)\s*(-->>|->>)\s*(\{\w+\}|\w+|\*)\s*:\s*(.+?)\s*$/
+const NEAR = /^(\{\w+\}|\w+|\*)\s*(-->>|->>)\s*(\{\w+\}|\w+|\*)\s*:\s*(\S.*)$/
 
 interface MessageTemplate {
   from: string
@@ -54,7 +55,7 @@ function namesIn(template: string): string[] {
 }
 
 export function compileRule(step: string, messages: string[], place?: { where: Where; near: string }): Rule {
-  const head = /^(Given|When|Then)\s+(.+)$/.exec(step.trim())
+  const head = /^(Given|When|Then)\s+(\S.*)$/.exec(step.trim())
   if (!head) throw new RuleError(`Rule step must start with Given, When or Then: "${step}"`)
   const keyword = head[1] as Keyword
   const pattern = head[2]!
@@ -80,7 +81,7 @@ export function compileRule(step: string, messages: string[], place?: { where: W
 
   if (messages.length === 0) throw new RuleError(`Rule "${step}" has no messages`)
   const templates = messages.map((line): MessageTemplate => {
-    const m = MESSAGE.exec(line)
+    const m = MESSAGE.exec(line.trim())
     if (!m) throw new RuleError(`Cannot read message "${line}" in rule "${step}". Expected "From->>To: text" or "From-->>To: text"`)
     for (const id of [m[1]!, m[3]!]) {
       if (!id.startsWith('{') && !isSafeId(id)) {
@@ -104,7 +105,7 @@ export function compileRule(step: string, messages: string[], place?: { where: W
 
   let near: MessageTemplate | undefined
   if (place) {
-    const m = NEAR.exec(place.near)
+    const m = NEAR.exec(place.near.trim())
     if (!m) throw new RuleError(`Cannot read "${place.where}: ${place.near}" in rule "${step}". Expected "From->>To: text" or "From-->>To: text", where * stands for anything`)
     near = { from: m[1]!, arrow: m[2] === '-->>' ? 'reply' : 'sync', to: m[3]!, text: m[4]! }
     for (const name of namesIn(place.near)) {
@@ -229,7 +230,7 @@ export function matchRule(text: string, config: Config): Match | null {
 const INVERSE_TYPES: Record<string, string> = {
   string: '(.*?)',
   int: '(-?\\d+)',
-  float: '(-?\\d*\\.?\\d+)',
+  float: '(-?(?:\\d+(?:\\.\\d+)?|\\.\\d+))',
   word: '(\\S+)',
 }
 

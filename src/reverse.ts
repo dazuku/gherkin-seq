@@ -73,9 +73,9 @@ function plainSteps(elements: Flat[], config: Config, steps: ScenarioStep[] = []
     } else if (el.kind === 'note') {
       // A note written by this library starts with its keyword. Any other
       // note becomes a step under the keyword in force.
-      const m = /^(Given|When|Then)\s+(.*)$/.exec(el.text)
+      const m = /^(Given|When|Then)\s+(\S.*)?$/.exec(el.text)
       if (m) keyword = m[1] as Keyword
-      steps.push({ keyword, text: m ? m[2]! : el.text })
+      steps.push({ keyword, text: m ? (m[2] ?? '') : el.text })
       i++
     } else {
       const step = matchMessages(elements, i, config)
