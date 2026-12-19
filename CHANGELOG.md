@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- No code changes. The first version published from GitHub, with provenance.
+- The README describes how to release.
+
 ## 0.2.0
 
 - Rules can have `after` or `before`, to draw a step that checks something
