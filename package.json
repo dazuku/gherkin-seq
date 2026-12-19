@@ -12,6 +12,12 @@
     "living-documentation"
   ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dazuku/gherkin-seq.git"
+  },
+  "homepage": "https://github.com/dazuku/gherkin-seq#readme",
+  "bugs": "https://github.com/dazuku/gherkin-seq/issues",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
