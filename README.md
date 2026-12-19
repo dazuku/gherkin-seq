@@ -9,7 +9,7 @@ directions, without running any tests.
 - **Round trip:** what it writes, it can read back. A conversion that would
   lose information fails with an error instead.
 
-Status: early (0.1). The formats may still change.
+Status: early (0.2). The formats may still change.
 
 ## Install
 

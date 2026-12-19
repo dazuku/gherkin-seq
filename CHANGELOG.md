@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0
 
 - Rules can have `after` or `before`, to draw a step that checks something
   after the fact where it happened. It survives the round trip.
