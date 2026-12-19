@@ -305,6 +305,10 @@ npm test
 npm run build
 ```
 
+To release, set the version in `package.json` and `CHANGELOG.md`, merge, and
+publish a GitHub release tagged `v<version>`. The Publish workflow then tests
+the package and publishes it to npm.
+
 ## Licence
 
 MIT
