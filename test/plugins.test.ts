@@ -278,7 +278,7 @@ describe('http plugin bodies', () => {
       exchange({ request: '    Given I have an HTTP "POST" "/x" request with body\n', mock: STATUS_MOCK }),
       exchange({ mock: '    And service "Db" returns 200 for "GET" "/rows" with body\n' }),
       exchange({ mock: STATUS_MOCK, then: '    And the response body should match\n' }),
-      exchange({ mock: STATUS_MOCK.replace('\n', '\n' + doc('stray')) }),
+      exchange({ mock: STATUS_MOCK + doc('stray') }),
       exchange({ mock: STATUS_MOCK, then: '    And the response body should match\n      | a |\n' }),
       exchange({ mock: BODY_MOCK, called: '    And service "Db" was called with HTTP "POST" "/rows"\n' }),
     ]) {

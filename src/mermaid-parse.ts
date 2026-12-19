@@ -2,9 +2,11 @@ import type { Alt, Argument, Diagram, Element, Participant } from './model.js'
 
 export class MermaidError extends Error {}
 
-const PARTICIPANT = /^(actor|participant)\s+(\w+)(?:\s+as\s+(.+))?$/
-const NOTE = /^Note\s+over\s+\w+(?:\s*,\s*\w+)?\s*:\s*(.*)$/i
-const MESSAGE = /^(\w+)\s*(-->>|->>)\s*(\w+)\s*:\s*(.*)$/
+// Text after `\s*` starts with `\S`, here and below. Otherwise both could match
+// the same spaces, and a long run of them would take very long to reject.
+const PARTICIPANT = /^(actor|participant)\s+(\w+)(?:\s+as\s+(\S.*))?$/
+const NOTE = /^Note\s+over\s+\w+(?:\s*,\s*\w+)?\s*:\s*(\S.*)?$/i
+const MESSAGE = /^(\w+)\s*(-->>|->>)\s*(\w+)\s*:\s*(\S.*)?$/
 
 /** Undo the numeric entity codes the writer uses, e.g. `#59;` for `;`. */
 function unescapeText(text: string): string {
@@ -62,8 +64,9 @@ export function parseMermaid(source: string): Diagram {
   if (lines[i]?.trim() === '---') {
     i++
     while (i < lines.length && lines[i]!.trim() !== '---') {
-      const m = /^\s*title:\s*(.*?)\s*$/.exec(lines[i]!)
-      if (m) title = m[1]!.startsWith('"') ? (JSON.parse(m[1]!) as string) : m[1]!
+      const m = /^title:\s*(\S.*)?$/.exec(lines[i]!.trim())
+      const text = m?.[1] ?? ''
+      if (m) title = text.startsWith('"') ? (JSON.parse(text) as string) : text
       i++
     }
     i++
@@ -91,8 +94,8 @@ export function parseMermaid(source: string): Diagram {
   for (; i < lines.length; i++) {
     const line = lines[i]!.trim()
     let m: RegExpExecArray | null
-    if ((m = /^%%\s*tags:\s*(.*)$/.exec(line))) tags.push(...m[1]!.split(/\s+/).filter(Boolean))
-    if ((m = /^%%\s*rule:\s*(.+)$/.exec(line))) rule = m[1]!
+    if ((m = /^%%\s*tags:\s*(\S.*)?$/.exec(line))) tags.push(...(m[1] ?? '').split(/\s+/).filter(Boolean))
+    if ((m = /^%%\s*rule:\s*(\S.*)$/.exec(line))) rule = m[1]!
     if ((m = /^%%\s*moved from here:\s*(\d+)$/.exec(line))) current().push({ kind: 'origin', moved: Number(m[1]) })
     if ((m = /^%%\s*moved:\s*(\d+)$/.exec(line))) moved = { moved: Number(m[1]) }
     if (line === '' || line.startsWith('%%')) continue
@@ -104,13 +107,14 @@ export function parseMermaid(source: string): Diagram {
       if (participants.some((p) => p.id === m![2])) throw new MermaidError(`Line ${i + 1}: participant "${m[2]}" is declared twice`)
       participants.push({ id: m[2]!, kind: m[1] as Participant['kind'], ...(m[3] ? { label: unescapeText(m[3].trim()) } : {}) })
     } else if ((m = NOTE.exec(line))) {
-      const argument = parseArgument(m[1]!)
-      current().push(argument ? { kind: 'attachment', argument, ...mark } : { kind: 'note', text: unescapeText(m[1]!) })
-    } else if ((m = /^alt(?:\s+(.*))?$/.exec(line))) {
+      const text = m[1] ?? ''
+      const argument = parseArgument(text)
+      current().push(argument ? { kind: 'attachment', argument, ...mark } : { kind: 'note', text: unescapeText(text) })
+    } else if ((m = /^alt(?:\s+(\S.*))?$/.exec(line))) {
       const alt: Alt = { kind: 'alt', branches: [{ guard: unescapeText(m[1] ?? ''), elements: [] }] }
       current().push(alt)
       open.push(alt)
-    } else if ((m = /^else(?:\s+(.*))?$/.exec(line))) {
+    } else if ((m = /^else(?:\s+(\S.*))?$/.exec(line))) {
       const alt = open[open.length - 1]
       if (!alt) throw new MermaidError(`Line ${i + 1}: "else" outside an "alt" block`)
       alt.branches.push({ guard: unescapeText(m[1] ?? ''), elements: [] })
@@ -119,7 +123,7 @@ export function parseMermaid(source: string): Diagram {
     } else if ((m = MESSAGE.exec(line))) {
       seen(m[1]!)
       seen(m[3]!)
-      current().push({ kind: 'message', from: m[1]!, to: m[3]!, arrow: m[2] === '-->>' ? 'reply' : 'sync', text: unescapeText(m[4]!), ...mark })
+      current().push({ kind: 'message', from: m[1]!, to: m[3]!, arrow: m[2] === '-->>' ? 'reply' : 'sync', text: unescapeText(m[4] ?? ''), ...mark })
     } else {
       throw new MermaidError(`Line ${i + 1}: unsupported Mermaid syntax: "${line}"`)
     }

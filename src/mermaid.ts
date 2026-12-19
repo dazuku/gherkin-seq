@@ -16,9 +16,11 @@ function yamlScalar(text: string): string {
  */
 export function escapeText(text: string): string {
   const code = (c: string) => `#${c.codePointAt(0)};`
-  return text
-    .replace(/[#;<]/g, code)
-    .replace(/^ +| +$/g, (spaces) => spaces.replace(/ /g, code))
+  let start = 0
+  while (text[start] === ' ') start++
+  let end = text.length
+  while (end > start && text[end - 1] === ' ') end--
+  return code(' ').repeat(start) + text.slice(start, end).replace(/[#;<]/g, code) + code(' ').repeat(text.length - end)
 }
 
 /** A table cell as Gherkin writes it, so the same text reads back. */
@@ -89,7 +91,7 @@ function shorten(name: string): string {
     if (Buffer.byteLength(out + char) > MAX_NAME_BYTES) break
     out += char
   }
-  return out.replace(/-+$/, '')
+  return out.replace(/-$/, '')
 }
 
 /** A file name per diagram, unique even when two rules share a scenario title. */
@@ -113,5 +115,5 @@ export function slug(title: string): string {
   return title
     .toLowerCase()
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, '-')
-    .replace(/^-+|-+$/g, '')
+    .replace(/^-|-$/g, '')
 }
