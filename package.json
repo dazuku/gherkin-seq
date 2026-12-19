@@ -28,7 +28,7 @@
     }
   },
   "bin": {
-    "gherkin-seq": "./dist/cli.js"
+    "gherkin-seq": "dist/cli.js"
   },
   "files": [
     "dist"
