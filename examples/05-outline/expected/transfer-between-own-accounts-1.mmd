@@ -1,0 +1,12 @@
+---
+title: Transfer between own accounts (1)
+---
+sequenceDiagram
+    actor Customer
+    participant App as Banking App
+    participant Ledger
+    Note over Customer,Ledger: Given the customer has 100 EUR in checking
+    Customer->>App: transfer 30 EUR to savings
+    App->>Ledger: debit checking 30 EUR
+    Ledger-->>App: accepted
+    App-->>Customer: transfer accepted

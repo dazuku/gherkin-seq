@@ -1,0 +1,15 @@
+participants:
+  User: { kind: actor }
+  WebApp: { label: Web App }
+  Auth: { label: Auth Service }
+
+rules:
+  - step: 'When the user logs in with valid credentials'
+    messages:
+      - 'User->>WebApp: submit credentials'
+      - 'WebApp->>Auth: verify credentials'
+      - 'Auth-->>WebApp: session token'
+
+  - step: 'Then the user sees the {page:word}'
+    messages:
+      - 'WebApp-->>User: show {page}'

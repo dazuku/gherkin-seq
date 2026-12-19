@@ -1,0 +1,17 @@
+---
+title: Remove the last item
+---
+sequenceDiagram
+    actor Shopper
+    participant Shop
+    participant Cart as Cart Service
+    Note over Shopper,Cart: Given the shopper is signed in
+    Shopper->>Shop: open cart
+    Shop->>Cart: load cart
+    Cart-->>Shop: cart
+    Note over Shopper,Cart: Given the cart contains "trail shoes"
+    Shopper->>Shop: remove trail shoes
+    Shop->>Cart: remove item trail shoes
+    Cart-->>Shop: count 0
+    Shop-->>Shopper: cart count 0
+    Note over Shopper,Cart: Then the cart is not deleted

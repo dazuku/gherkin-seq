@@ -1,0 +1,15 @@
+---
+title: Add an item
+---
+sequenceDiagram
+    actor Shopper
+    participant Shop
+    participant Cart as Cart Service
+    Note over Shopper,Cart: Given the shopper is signed in
+    Shopper->>Shop: open cart
+    Shop->>Cart: load cart
+    Cart-->>Shop: cart
+    Shopper->>Shop: add trail shoes
+    Shop->>Cart: add item trail shoes
+    Cart-->>Shop: count 1
+    Shop-->>Shopper: cart count 1

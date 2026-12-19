@@ -1,0 +1,12 @@
+participants:
+  Admin: { kind: actor }
+  App: {}
+
+rules:
+  - step: 'When the admin uploads the import file'
+    messages:
+      - 'Admin->>App: upload import file'
+
+  - step: 'Then the import report is shown'
+    messages:
+      - 'App-->>Admin: import report'

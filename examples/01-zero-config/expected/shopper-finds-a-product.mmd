@@ -1,0 +1,12 @@
+---
+title: Shopper finds a product
+---
+sequenceDiagram
+    participant Shopper
+    participant Shop
+    participant Catalogue
+    Note over Shopper,Catalogue: Given the catalogue contains "trail shoes"
+    Shopper->>Shop: search for shoes
+    Shop->>Catalogue: query: shoes
+    Catalogue-->>Shop: 1 result
+    Shop-->>Shopper: results page

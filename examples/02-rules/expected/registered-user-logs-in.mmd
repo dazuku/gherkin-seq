@@ -1,0 +1,12 @@
+---
+title: Registered user logs in
+---
+sequenceDiagram
+    actor User
+    participant WebApp as Web App
+    participant Auth as Auth Service
+    Note over User,Auth: Given a registered user
+    User->>WebApp: submit credentials
+    WebApp->>Auth: verify credentials
+    Auth-->>WebApp: session token
+    WebApp-->>User: show dashboard

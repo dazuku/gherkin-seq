@@ -1,0 +1,11 @@
+---
+title: Import users from a file
+---
+sequenceDiagram
+    actor Admin
+    participant App
+    Note over Admin,App: Given the following users exist
+    Note over Admin,App: | name | role |<br/>| Ada | admin |<br/>| Bo | guest |
+    Admin->>App: upload import file
+    Note over Admin,App: """json<br/>{<br/>#32;#32;"users": ["Cy#59; Di"],<br/>#32;#32;"notify": true<br/>}<br/>"""
+    App-->>Admin: import report

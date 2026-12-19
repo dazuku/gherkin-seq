@@ -1,0 +1,28 @@
+mergeRules: true
+
+participants:
+  Shopper: { kind: actor }
+  Shop: {}
+  Bank: {}
+
+rules:
+  - step: 'When the shopper pays by card'
+    messages:
+      - 'Shopper->>Shop: pay by card'
+      - 'Shop->>Bank: authorise payment'
+
+  - step: 'When the bank approves the payment'
+    messages:
+      - 'Bank-->>Shop: approved'
+
+  - step: 'When the bank declines the payment'
+    messages:
+      - 'Bank-->>Shop: declined'
+
+  - step: 'Then the order is confirmed'
+    messages:
+      - 'Shop-->>Shopper: order confirmation'
+
+  - step: 'Then the shopper is asked for another card'
+    messages:
+      - 'Shop-->>Shopper: ask for another card'

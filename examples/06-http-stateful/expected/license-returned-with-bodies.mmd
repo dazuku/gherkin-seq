@@ -1,0 +1,16 @@
+---
+title: license returned with bodies
+---
+sequenceDiagram
+    %% tags: @sut:Gateway
+    actor Client
+    participant Gateway
+    participant LicenseBackend
+    Client->>Gateway: POST /license
+    Note over Client,LicenseBackend: """json<br/>{ "productType": "VideoEditor" }<br/>"""
+    Gateway->>LicenseBackend: POST /licenses
+    Note over Client,LicenseBackend: """json<br/>{ "productType": "VideoEditor" }<br/>"""
+    LicenseBackend-->>Gateway: 200
+    Note over Client,LicenseBackend: """json<br/>{ "id": 1 }<br/>"""
+    Gateway-->>Client: 200
+    Note over Client,LicenseBackend: """json<br/>{ "id": 1, "isEnabled": true }<br/>"""

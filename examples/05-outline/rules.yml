@@ -1,0 +1,15 @@
+participants:
+  Customer: { kind: actor }
+  App: { label: Banking App }
+  Ledger: {}
+
+rules:
+  - step: 'When the customer transfers {amount:int} EUR to savings'
+    messages:
+      - 'Customer->>App: transfer {amount} EUR to savings'
+      - 'App->>Ledger: debit checking {amount} EUR'
+
+  - step: 'Then the transfer is {outcome:word}'
+    messages:
+      - 'Ledger-->>App: {outcome}'
+      - 'App-->>Customer: transfer {outcome}'

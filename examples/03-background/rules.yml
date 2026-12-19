@@ -1,0 +1,26 @@
+participants:
+  Shopper: { kind: actor }
+  Shop: {}
+  Cart: { label: Cart Service }
+
+rules:
+  - step: 'Given the shopper opens the cart'
+    messages:
+      - 'Shopper->>Shop: open cart'
+      - 'Shop->>Cart: load cart'
+      - 'Cart-->>Shop: cart'
+
+  - step: 'When the shopper adds {item:string} to the cart'
+    messages:
+      - 'Shopper->>Shop: add {item}'
+      - 'Shop->>Cart: add item {item}'
+
+  - step: 'When the shopper removes {item:string} from the cart'
+    messages:
+      - 'Shopper->>Shop: remove {item}'
+      - 'Shop->>Cart: remove item {item}'
+
+  - step: 'Then the cart count is {count:int}'
+    messages:
+      - 'Cart-->>Shop: count {count}'
+      - 'Shop-->>Shopper: cart count {count}'

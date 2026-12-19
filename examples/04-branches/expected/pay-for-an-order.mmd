@@ -1,0 +1,17 @@
+---
+title: Pay for an order
+---
+sequenceDiagram
+    actor Shopper
+    participant Shop
+    participant Bank
+    Note over Shopper,Bank: Given the shopper has a cart worth 40 EUR
+    Shopper->>Shop: pay by card
+    Shop->>Bank: authorise payment
+    alt payment approved
+        Bank-->>Shop: approved
+        Shop-->>Shopper: order confirmation
+    else payment declined
+        Bank-->>Shop: declined
+        Shop-->>Shopper: ask for another card
+    end

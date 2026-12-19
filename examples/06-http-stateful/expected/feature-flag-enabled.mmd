@@ -1,0 +1,15 @@
+---
+title: feature flag enabled
+---
+sequenceDiagram
+    %% tags: @sut:Gateway
+    actor Client
+    participant Gateway
+    participant FeatureFlags
+    participant LicenseBackend
+    Client->>Gateway: POST /license
+    Gateway->>FeatureFlags: POST /feature-flags
+    FeatureFlags-->>Gateway: 200
+    Gateway->>LicenseBackend: POST /licenses
+    LicenseBackend-->>Gateway: 200
+    Gateway-->>Client: 200
