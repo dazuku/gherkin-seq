@@ -1,6 +1,6 @@
 import { elementsFor } from './convert.js'
 import type { ScenarioStep } from './gherkin.js'
-import type { Argument, Attachment, Diagram, Element, Keyword, Message, Note } from './model.js'
+import type { Argument, Attachment, Diagram, Element, Keyword, Message, Note, Origin } from './model.js'
 import { escapeCell } from './mermaid.js'
 import { resolvePlugins, type Vocabulary } from './plugin.js'
 import { emptyConfig, matchMessages, RuleError, type Config } from './rules.js'
@@ -9,7 +9,7 @@ type Flat = Message | Note | Attachment
 
 interface Path {
   guards: string[]
-  elements: Flat[]
+  elements: (Flat | Origin)[]
 }
 
 /** Every route through the diagram: one per combination of `alt` branches. */
@@ -31,6 +31,28 @@ function paths(elements: Element[]): Path[] {
     )
   }
   return result
+}
+
+/**
+ * Put messages that were drawn early back where their step was written. If
+ * an edit removed the marker, they stay where they are drawn.
+ */
+function restore(elements: (Flat | Origin)[]): Flat[] {
+  const origins = new Set(elements.flatMap((el) => (el.kind === 'origin' ? [el.moved] : [])))
+  const plain = (el: Flat): Flat => {
+    if (!('moved' in el)) return el
+    const { moved: _, ...rest } = el
+    return rest
+  }
+  const movedTo = (el: Flat | Origin) => (el.kind === 'message' || el.kind === 'attachment' ? el.moved : undefined)
+  return elements.flatMap((el): Flat[] => {
+    if (el.kind === 'origin') {
+      if (!origins.delete(el.moved)) return []
+      return elements.filter((other): other is Flat => movedTo(other) === el.moved).map(plain)
+    }
+    const id = movedTo(el)
+    return id !== undefined && elements.some((other) => other.kind === 'origin' && other.moved === id) ? [] : [plain(el)]
+  })
 }
 
 /**
@@ -71,7 +93,8 @@ interface Written {
   steps: ScenarioStep[]
 }
 
-function scenarioFor(name: string, tags: string[], elements: Flat[], config: Config, plugins: Vocabulary[]): Written {
+function scenarioFor(name: string, tags: string[], drawn: (Flat | Origin)[], config: Config, plugins: Vocabulary[]): Written {
+  const elements = restore(drawn)
   for (const plugin of plugins) {
     const result = plugin.toSteps({ title: name, tags, elements })
     if (!result) continue
@@ -147,7 +170,7 @@ export function toFeature(diagrams: Diagram[], config: Config = emptyConfig(), o
   const plugins = resolvePlugins(config, options.plugins)
   const branching = (d: Diagram) => d.elements.some((el) => el.kind === 'alt')
 
-  const single = (d: Diagram) => scenarioFor(d.title, d.tags, d.elements as Flat[], config, plugins)
+  const single = (d: Diagram) => scenarioFor(d.title, d.tags, d.elements as (Flat | Origin)[], config, plugins)
 
   // Scenarios after a `Rule:` belong to it, so those without a rule go first.
   const plain = diagrams.filter((d) => !branching(d) && !d.rule).map(single)

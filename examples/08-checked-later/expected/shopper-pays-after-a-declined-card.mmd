@@ -1,0 +1,23 @@
+---
+title: Shopper pays after a declined card
+---
+sequenceDiagram
+    actor Shopper
+    participant Page
+    participant API as Payment API
+    Shopper->>Page: pay with expired card
+    %% moved: 1
+    Page->>API: charge expired card
+    %% moved: 2
+    API-->>Page: 402 for expired card
+    Page-->>Shopper: Card declined
+    Shopper->>Page: pay with valid card
+    %% moved: 3
+    Page->>API: charge valid card
+    %% moved: 4
+    API-->>Page: 200 for valid card
+    Page-->>Shopper: Order confirmed
+    %% moved from here: 1
+    %% moved from here: 2
+    %% moved from here: 3
+    %% moved from here: 4

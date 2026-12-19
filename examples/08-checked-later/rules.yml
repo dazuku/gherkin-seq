@@ -1,0 +1,16 @@
+participants:
+  Shopper: { kind: actor }
+  Page: {}
+  API: { label: Payment API }
+
+rules:
+  - step: 'When the shopper pays with {card:string}'
+    messages: ['Shopper->>Page: pay with {card}']
+  - step: 'Then the page shows {text:string}'
+    messages: ['Page-->>Shopper: {text}']
+  - step: 'Then the page sent the payment API {card:string}'
+    messages: ['Page->>API: charge {card}']
+    after: 'Shopper->>Page: pay with {card}'
+  - step: 'Then the payment API answered {card:string} with {status:int}'
+    messages: ['API-->>Page: {status} for {card}']
+    after: 'Page->>API: charge {card}'

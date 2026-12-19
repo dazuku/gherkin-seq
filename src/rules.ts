@@ -11,6 +11,8 @@ const TYPES: Record<string, string> = {
 
 const PLACEHOLDER = /\{(\w+)(?::(\w+))?\}/g
 const MESSAGE = /^\s*(\{\w+\}|\w+)\s*(-->>|->>)\s*(\{\w+\}|\w+)\s*:\s*(.+?)\s*$/
+/** As `MESSAGE`, but `*` may stand for a participant. */
+const NEAR = /^\s*(\{\w+\}|\w+|\*)\s*(-->>|->>)\s*(\{\w+\}|\w+|\*)\s*:\s*(.+?)\s*$/
 
 interface MessageTemplate {
   from: string
@@ -18,6 +20,9 @@ interface MessageTemplate {
   arrow: Arrow
   text: string
 }
+
+/** The side of the message a late check is drawn on. */
+export type Where = 'after' | 'before'
 
 export interface Rule {
   /** Used when generating Gherkin. Matching ignores the keyword. */
@@ -28,6 +33,8 @@ export interface Rule {
   /** Placeholder name to its type. */
   types: Record<string, string>
   messages: MessageTemplate[]
+  /** Draw the messages beside the last earlier message like `near`. */
+  place?: { where: Where; near: MessageTemplate }
 }
 
 export interface Config {
@@ -46,7 +53,7 @@ function namesIn(template: string): string[] {
   return [...template.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!)
 }
 
-export function compileRule(step: string, messages: string[]): Rule {
+export function compileRule(step: string, messages: string[], place?: { where: Where; near: string }): Rule {
   const head = /^(Given|When|Then)\s+(.+)$/.exec(step.trim())
   if (!head) throw new RuleError(`Rule step must start with Given, When or Then: "${step}"`)
   const keyword = head[1] as Keyword
@@ -95,7 +102,17 @@ export function compileRule(step: string, messages: string[]): Rule {
     }
   }
 
-  return { keyword, pattern, regex: new RegExp(`^${source}$`), names, types, messages: templates }
+  let near: MessageTemplate | undefined
+  if (place) {
+    const m = NEAR.exec(place.near)
+    if (!m) throw new RuleError(`Cannot read "${place.where}: ${place.near}" in rule "${step}". Expected "From->>To: text" or "From-->>To: text", where * stands for anything`)
+    near = { from: m[1]!, arrow: m[2] === '-->>' ? 'reply' : 'sync', to: m[3]!, text: m[4]! }
+    for (const name of namesIn(place.near)) {
+      if (!names.includes(name)) throw new RuleError(`"${place.where}" placeholder {${name}} is not defined in step "${step}". Use * for text that can be anything`)
+    }
+  }
+
+  return { keyword, pattern, regex: new RegExp(`^${source}$`), names, types, messages: templates, ...(place && near ? { place: { where: place.where, near } } : {}) }
 }
 
 /** Built-in rules that apply when no user rule matches. */
@@ -111,7 +128,7 @@ export function emptyConfig(): Config {
 export function parseConfig(yamlText: string): Config {
   const raw = (parseYaml(yamlText) ?? {}) as {
     participants?: Record<string, { label?: string; kind?: string } | null>
-    rules?: { step?: unknown; messages?: unknown }[]
+    rules?: { step?: unknown; messages?: unknown; after?: unknown; before?: unknown }[]
     use?: string[]
     mergeRules?: unknown
   }
@@ -130,7 +147,11 @@ export function parseConfig(yamlText: string): Config {
     if (!Array.isArray(r.messages) || !r.messages.every((m) => typeof m === 'string')) {
       throw new RuleError(`Rule "${r.step}": "messages" must be a list of quoted strings`)
     }
-    return compileRule(r.step, r.messages as string[])
+    if (r.after !== undefined && r.before !== undefined) throw new RuleError(`Rule "${r.step}": use either "after" or "before", not both`)
+    const where = r.before !== undefined ? 'before' : 'after'
+    const near = r[where]
+    if (near !== undefined && typeof near !== 'string') throw new RuleError(`Rule "${r.step}": "${where}" must be one quoted message`)
+    return compileRule(r.step, r.messages as string[], near === undefined ? undefined : { where, near })
   })
 
   const seen = new Map<string, string>()
@@ -145,7 +166,13 @@ export function parseConfig(yamlText: string): Config {
   return { participants, rules, plugins: raw.use ?? [], mergeRules: raw.mergeRules ?? false }
 }
 
-function apply(rule: Rule, text: string): Message[] | null {
+export interface Match {
+  messages: Message[]
+  /** Finds the message to draw these beside. */
+  place?: { where: Where; isNear: (message: Message) => boolean }
+}
+
+function apply(rule: Rule, text: string): Match | null {
   const m = rule.regex.exec(text)
   if (!m) return null
   const values = new Map(rule.names.map((name, i) => [name, m[i + 1]!]))
@@ -160,7 +187,15 @@ function apply(rule: Rule, text: string): Message[] | null {
   // A placeholder can put any word where a participant goes. If the result
   // is not a usable participant id, the rule does not apply and the step
   // falls through, in the end to a note, which loses nothing.
-  return messages.every((m) => isSafeId(m.from) && isSafeId(m.to)) ? messages : null
+  if (!messages.every((m) => isSafeId(m.from) && isSafeId(m.to))) return null
+  if (!rule.place) return { messages }
+
+  const { from, to, arrow, text: nearText } = rule.place.near
+  const matcher = (template: string) =>
+    new RegExp(`^${template.split('*').map((part) => escapeRegex(fill(part))).join('.*')}$`, 's')
+  const [fromRe, toRe, textRe] = [matcher(from), matcher(to), matcher(nearText)]
+  const isNear = (m: Message) => m.arrow === arrow && fromRe.test(m.from) && toRe.test(m.to) && textRe.test(m.text)
+  return { messages, place: { where: rule.place.where, isNear } }
 }
 
 /**
@@ -168,17 +203,22 @@ function apply(rule: Rule, text: string): Message[] | null {
  * Returns null when nothing matches, which the caller renders as a note.
  */
 export function matchStep(text: string, config: Config): Message[] | null {
+  return matchRule(text, config)?.messages ?? null
+}
+
+/** As `matchStep`, with where the rule wants the messages drawn. */
+export function matchRule(text: string, config: Config): Match | null {
   const hits = config.rules.flatMap((rule) => {
-    const messages = apply(rule, text)
-    return messages ? [{ rule, messages }] : []
+    const match = apply(rule, text)
+    return match ? [{ rule, match }] : []
   })
   if (hits.length > 1) {
     throw new RuleError(`Step "${text}" matches ${hits.length} rules: ${hits.map((h) => `"${h.rule.pattern}"`).join(', ')}`)
   }
-  if (hits[0]) return hits[0].messages
+  if (hits[0]) return hits[0].match
   for (const rule of GENERIC_RULES) {
-    const messages = apply(rule, text)
-    if (messages) return messages
+    const match = apply(rule, text)
+    if (match) return match
   }
   return null
 }

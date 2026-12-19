@@ -115,12 +115,43 @@ Rules are worth writing for features about parties talking to each other:
 services, APIs, a user and an app. A feature about a calculation or a content
 check has no conversation to draw, and its diagrams will be mostly notes.
 
-When features in one folder use the same wording for different things, give
-each its own rules file and pass it with `-r`. A file named `rules.yml`
-applies to every feature beside it and one folder down.
+A file named `rules.yml` applies to every feature beside it and one folder
+down. When features use the same wording for different things, give one its own
+rules: `checkout.rules.yml` is used for `checkout.feature` instead of
+`rules.yml`.
 
 A step is tried against your rules first, then the two built-in generic
 steps, and otherwise becomes a note that carries its keyword and text.
+
+### Checks made after the fact
+
+Tests often check a request after its result. Drawn in the written order, the
+request would come after its own reply. `after` or `before` draws it beside
+another message instead:
+
+```yaml
+rules:
+  - step: 'When the shopper pays with {card:string}'
+    messages: ['Shopper->>Page: pay with {card}']
+  - step: 'Then the page shows {text:string}'
+    messages: ['Page-->>Shopper: {text}']
+  - step: 'Then the page sent the payment API {card:string}'
+    messages: ['Page->>API: charge {card}']
+    after: 'Shopper->>Page: pay with {card}'
+```
+
+- The message is drawn beside the **last earlier** message that matches. If
+  none does, the step is drawn where it is written.
+- `{name}` is the value from the step, and `*` matches anything:
+  `before: 'Page-->>Shopper: *'`.
+- Steps beside the same message keep their written order.
+- `%% moved` comments in the diagram, invisible in the picture, let the step
+  return to its place in the Gherkin.
+
+The library cannot know when the request really happened: the rule says so. If
+something can be queued or retried, `before` its result is usually safer than
+`after` its cause. [examples/08-checked-later](examples/08-checked-later) is a
+complete example.
 
 ## How Gherkin maps to a diagram
 
@@ -137,12 +168,32 @@ steps, and otherwise becomes a note that carries its keyword and text.
 ## Command line
 
 ```
-gherkin-seq <file.feature>... [-r rules.yml] [-o <dir>]
-gherkin-seq <file.mmd>...     [-r rules.yml] [-n <name>] [-o <file.feature>]
+gherkin-seq <file.feature | folder>... [-r rules.yml] [-o <dir>]
+gherkin-seq <file.feature | folder>... [-r rules.yml] --page <file.html>
+gherkin-seq <file.mmd>...              [-r rules.yml] [-n <name>] [-o <file.feature>]
 ```
 
 The direction follows the file extension. Without `-o` the result is printed.
-Without `-r`, a `rules.yml` beside the input, or one folder up, is used.
+A folder means every `.feature` file in it and its subfolders, except in
+`node_modules` and hidden folders. Without `-r`, each input uses the first of
+these that exists: `<name>.rules.yml` beside it, `rules.yml` beside it,
+`rules.yml` one folder up.
+
+### One page with every diagram
+
+```bash
+npx gherkin-seq features --page diagrams.html --name "Shop tests"
+```
+
+The page lists the features, searches scenarios and can show only the diagrams
+that have arrows. It loads Mermaid from a CDN (jsDelivr) when opened; the
+scenarios themselves stay in the file. To make a page that works offline, put
+Mermaid inside it:
+
+```bash
+npm install --save-dev mermaid
+npx gherkin-seq features --page diagrams.html --mermaid node_modules/mermaid/dist/mermaid.min.js
+```
 
 ## JavaScript API
 
@@ -222,11 +273,9 @@ the contract.
 
 ## Limits
 
-- **Steps are drawn in the order they are written.** Tests often check a
-  request after its result: `Then the page shows an answer`, and only then
-  `And the app sent the API "..."`. A rule for that last step would draw the
-  request after its own reply. Leave such a step as a note, reorder the
-  scenario, or write a plugin that puts the message in its place.
+- **Steps are drawn in the order they are written** unless their rule has
+  `after` or `before`. These look only at earlier messages, and always take the
+  last match.
 - **Mermaid subset.** The reader accepts a title, `participant` and `actor`,
   `->>` and `-->>` messages, `Note over` and `alt`/`else`. Anything else,
   such as `opt`, `loop`, `par` or activations, is reported as an error with

@@ -42,6 +42,8 @@ function argumentText(argument: Argument): string {
 function renderElements(elements: Element[], span: string, depth: number, out: string[]): void {
   const pad = INDENT.repeat(depth)
   for (const el of elements) {
+    if ('moved' in el) out.push(`${pad}%% ${el.kind === 'origin' ? 'moved from here' : 'moved'}: ${el.moved}`)
+    if (el.kind === 'origin') continue
     if (el.kind === 'message') {
       out.push(`${pad}${el.from}${el.arrow === 'reply' ? '-->>' : '->>'}${el.to}: ${escapeText(el.text)}`)
     } else if (el.kind === 'note') {
