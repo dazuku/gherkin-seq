@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.2
 
 - Fixed: a diagram or rules file with a very long run of spaces could take
   seconds or minutes to read. The same input now takes milliseconds.
