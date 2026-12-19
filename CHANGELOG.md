@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.0 (unreleased)
+
+- Rules can have `after` or `before`, to draw a step that checks something
+  after the fact where it happened. It survives the round trip.
+- `--page` writes one HTML page with all diagrams, to browse and search.
+  `--mermaid` makes it work offline. `renderPage` does the same in JavaScript.
+- A folder can be given instead of files.
+- `<name>.rules.yml` beside a feature is used before `rules.yml`.
+- Errors about a feature, diagram or rules file name the file.
+- Fixed: with `-o`, two features with the same scenario title overwrote each
+  other's diagram.
+
+In the JavaScript API, `Element` has a new kind, `origin`, and `Message` and
+`Attachment` have an optional `moved`.
+
 ## 0.1.0
 
 First release.

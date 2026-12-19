@@ -4,7 +4,7 @@ Each folder holds a feature file, its `rules.yml` (if any) and the Mermaid
 diagrams the library should produce in `expected/`. Read in the other
 direction, each diagram plus the rules should produce the feature file.
 
-All seven examples pass in the implementation, and every expected diagram here
+All eight examples pass in the implementation, and every expected diagram here
 renders in Mermaid 12.4.
 
 | Folder | What it pins down |
@@ -16,6 +16,7 @@ renders in Mermaid 12.4.
 | `05-outline` | `Scenario Outline`: one diagram per example row |
 | `06-http-stateful` | The paper's HTTP steps, handled by the built-in `http` plugin because rules cannot express them |
 | `07-arguments` | A data table and a doc string, each drawn as a note after its step |
+| `08-checked-later` | `after`: requests checked at the end, drawn where they happened |
 
 ## Conventions the examples assume
 

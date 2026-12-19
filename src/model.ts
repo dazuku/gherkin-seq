@@ -11,6 +11,8 @@ export interface Message {
   to: string
   arrow: Arrow
   text: string
+  /** Set when the element was drawn earlier than its step; see `Origin`. */
+  moved?: number
 }
 
 /** A step no rule matched, kept verbatim so it can be read back. */
@@ -28,6 +30,17 @@ export type Argument =
 export interface Attachment {
   kind: 'attachment'
   argument: Argument
+  moved?: number
+}
+
+/**
+ * Where a step was written whose messages a rule's `after` or `before` drew earlier. The
+ * moved elements carry the same number. It is invisible in the picture and
+ * lets the step return to its place when the diagram is read back.
+ */
+export interface Origin {
+  kind: 'origin'
+  moved: number
 }
 
 export interface Alt {
@@ -35,7 +48,7 @@ export interface Alt {
   branches: { guard: string; elements: Element[] }[]
 }
 
-export type Element = Message | Note | Attachment | Alt
+export type Element = Message | Note | Attachment | Origin | Alt
 
 export interface Participant {
   id: string
