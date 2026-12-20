@@ -1,15 +1,18 @@
 # gherkin-seq
 
 Convert between Gherkin feature files and UML sequence diagrams, in both
-directions, without running any tests.
+directions, and join scenarios into state diagrams, without running any tests.
 
 - **Gherkin to diagram:** turn `.feature` files into Mermaid sequence
   diagrams, which GitHub and GitLab render inside Markdown.
 - **Diagram to Gherkin:** turn a Mermaid sequence diagram into scenarios.
-- **Round trip:** what it writes, it can read back. A conversion that would
-  lose information fails with an error instead.
+- **State diagrams:** join the scenarios of a feature into one picture of the
+  states a thing goes through. This goes one way, from Gherkin to diagram.
+- **Round trip:** a sequence diagram it writes reads back into the same
+  diagram, or fails with an error. The wording of steps can still change on
+  the way: see [Limits](#limits).
 
-Status: early (0.2). The formats may still change.
+Status: early. The formats may still change.
 
 ## Install
 
@@ -153,7 +156,81 @@ something can be queued or retried, `before` its result is usually safer than
 `after` its cause. [examples/08-checked-later](examples/08-checked-later) is a
 complete example.
 
-## How Gherkin maps to a diagram
+## State diagrams
+
+Some features are not a conversation. They are about one thing, such as an
+order or a chat window, that changes when something happens. Each scenario
+shows one or two changes, and joined they show all of them.
+
+A `states:` section in the rules file names the thing and says what your steps
+tell about it:
+
+```yaml
+states:
+  Order:
+    start: waiting for payment
+    rules:
+      - step: 'When the shopper pays with a card the bank {answer:word}'
+        path:
+          - { event: shopper pays, state: checking the card }
+          - { event: 'bank {answer}' }
+      - step: 'When the shopper cancels'
+        event: shopper cancels
+      - step: 'Then the order is {state:string}'
+        state: '{state}'
+      - step: 'Then the order does not change'
+        state: same
+```
+
+```gherkin
+Feature: Order
+
+  Scenario: Shopper pays
+    When the shopper pays with a card the bank accepts
+    Then the order is "paid"
+
+  Scenario: Shopper cancels a paid order
+    Given the order is "paid"
+    When the shopper cancels
+    Then the order is "cancelled"
+```
+
+```mermaid
+---
+title: Order
+---
+stateDiagram-v2
+    state "waiting for payment" as waiting_for_payment
+    state "checking the card" as checking_the_card
+    [*] --> waiting_for_payment
+    waiting_for_payment --> checking_the_card: shopper pays
+    checking_the_card --> paid: bank accepts
+    paid --> cancelled: shopper cancels
+```
+
+- `event` says that something happened. `state` says which state the thing is in
+  now. An event followed by another state is an arrow.
+- Several events before one state share its arrow: `wrong code (3 times), then
+  wait`.
+- `start` is where a scenario begins. A `Given` step with only a `state`
+  changes that for its scenario and draws nothing.
+- `path` lists several changes hidden in one step.
+- `state: same` says that nothing changed: the event was refused.
+- A step takes the same placeholders as other rules, and up to two `*`, each
+  for any text.
+- `in: [Rule name]` reads only the scenarios of those `Rule:` blocks.
+- A step without a rule is ignored. Most steps check something else.
+
+If the state changes and no rule says why, the conversion fails and names the
+scenario and the step. It does not guess, because a guess draws a wrong arrow.
+
+The command line also prints a report on stderr: states with no way out, events
+that changed nothing, events whose result no step mentions, steps without a rule
+between an event and its result, and rules that match no step. A state with no way out may be an end, or a test nobody wrote.
+
+[examples/09-states](examples/09-states) is a complete example.
+
+## How Gherkin maps to a sequence diagram
 
 | Gherkin | Diagram |
 |---|---|
@@ -186,7 +263,7 @@ npx gherkin-seq features --page diagrams.html --name "Shop tests"
 ```
 
 The page lists the features, searches scenarios and can show only the diagrams
-that have arrows. It loads Mermaid from a CDN (jsDelivr) when opened; the
+that have arrows. State diagrams come first in their feature. It loads Mermaid from a CDN (jsDelivr) when opened; the
 scenarios themselves stay in the file. To make a page that works offline, put
 Mermaid inside it:
 
@@ -199,7 +276,7 @@ npx gherkin-seq features --page diagrams.html --mermaid node_modules/mermaid/dis
 
 ```js
 import { readFileSync } from 'node:fs'
-import { parseConfig, parseMermaid, renderMermaid, toDiagrams, toFeature } from 'gherkin-seq'
+import { parseConfig, parseMermaid, renderMermaid, renderStateMermaid, toDiagrams, toFeature, toStateDiagrams } from 'gherkin-seq'
 
 const config = parseConfig(readFileSync('rules.yml', 'utf8'))
 
@@ -209,6 +286,11 @@ const mermaid = diagrams.map(renderMermaid)
 
 // Mermaid to Gherkin
 const feature = toFeature(mermaid.map(parseMermaid), config, { name: 'Login' })
+
+// State diagrams, each with its report
+for (const { diagram, report } of toStateDiagrams(readFileSync('order.feature', 'utf8'), config.states)) {
+  console.log(renderStateMermaid(diagram), report.noWayOut)
+}
 ```
 
 ## Plugins
@@ -282,6 +364,14 @@ the contract.
   its line number.
 - **Normalised on the way back.** `Background` steps are repeated in each
   scenario, `But` becomes `And`, and an outline becomes one scenario per row.
+- **Wording can change on the way back.** A step gets the keyword its rule is
+  written with. Two steps become one if another rule covers the messages of
+  both. If two rules draw the same message, the diagram is written, and reading
+  it back fails. `assertRoundTrip` checks that the diagrams survive, not the
+  wording.
+- **State diagrams go one way.** They do not say which scenario an arrow came
+  from, so they cannot become scenarios again. Scenarios are joined per feature
+  file, not across files.
 - **Participant ids** are single words and cannot be a word Mermaid reserves,
   such as `end` or `note`. Use `label` for a display name.
 - **Message text with a double quote** cannot be expressed by the generic

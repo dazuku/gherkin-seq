@@ -2,6 +2,8 @@ export type { Alt, Argument, Arrow, Attachment, Diagram, Element, Keyword, Messa
 export { parseFeature, type Scenario, type ScenarioStep } from './gherkin.js'
 export { compileRule, emptyConfig, matchMessages, matchStep, parseConfig, RuleError, type Config, type Rule, type Where } from './rules.js'
 export { toDiagrams, type ConvertOptions } from './convert.js'
+export { toStateDiagrams, type StateDiagram, type StateReport, type StateResult, type StateRule, type StateSubject, type Transition } from './states.js'
+export { renderStateMermaid } from './state-mermaid.js'
 export { BUILT_IN, type Sequence, type Step, type Vocabulary } from './plugin.js'
 export { http } from './plugins/http.js'
 export { renderPage, type PageFeature, type PageOptions } from './page.js'

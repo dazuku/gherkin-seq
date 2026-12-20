@@ -1,0 +1,14 @@
+---
+title: Order
+---
+stateDiagram-v2
+    state "waiting for payment" as waiting_for_payment
+    state "checking the card" as checking_the_card
+    state "on its way" as on_its_way
+    [*] --> waiting_for_payment
+    waiting_for_payment --> checking_the_card: shopper pays
+    checking_the_card --> paid: bank accepts
+    paid --> on_its_way: handed to the courier
+    on_its_way --> delivered: courier delivers
+    checking_the_card --> waiting_for_payment: bank declines
+    paid --> cancelled: shopper cancels

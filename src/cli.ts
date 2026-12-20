@@ -1,19 +1,24 @@
 #!/usr/bin/env node
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { toDiagrams } from './convert.js'
+import { parseFeature } from './gherkin.js'
 import { parseMermaid } from './mermaid-parse.js'
 import { fileNames, renderMermaid } from './mermaid.js'
 import { renderPage } from './page.js'
 import { toFeature } from './reverse.js'
 import { emptyConfig, parseConfig, type Config } from './rules.js'
+import { renderStateMermaid } from './state-mermaid.js'
+import { toStateDiagrams, type StateReport } from './states.js'
 
 const USAGE = `Usage:
   gherkin-seq <file.feature | folder>... [-r rules.yml] [-o <dir>]
       Gherkin to Mermaid. Prints the diagrams, or with -o writes one .mmd
       file per diagram into <dir>. A folder means every .feature file in it
       and its subfolders, except in node_modules and hidden folders.
+      A "states:" section in the rules adds state diagrams, and a report
+      on stderr of what the scenarios leave open.
 
   gherkin-seq <file.feature | folder>... --page <file.html>
       Write one HTML page with all the diagrams, to browse and search.
@@ -34,12 +39,12 @@ Options:
   -h, --help            Show this help
 `
 
-function loadConfig(explicit: string | undefined, input: string): Config {
+function loadConfig(explicit: string | undefined, input: string): { config: Config; file?: string } {
   const dir = dirname(input)
   const nearby = [input.replace(/\.(feature|mmd)$/, '.rules.yml'), join(dir, 'rules.yml'), join(dir, '..', 'rules.yml')]
   const file = explicit ?? nearby.find((candidate) => existsSync(candidate))
-  if (!file) return emptyConfig()
-  return named(file, () => parseConfig(readFileSync(file, 'utf8')))
+  if (!file) return { config: emptyConfig() }
+  return { file, config: named(file, () => parseConfig(readFileSync(file, 'utf8'))) }
 }
 
 /** With many files as input, an error has to say which one it is about. */
@@ -78,6 +83,53 @@ function write(file: string, text: string): void {
   process.stderr.write(`${file}\n`)
 }
 
+interface Converted {
+  file: string
+  rules?: string
+  config: Config
+  /** The names of the feature's `Rule:` blocks. */
+  blocks: string[]
+  results: { diagram: { title: string }; report: StateReport }[]
+}
+
+/** What the scenarios leave open, as text. Empty without state diagrams. */
+function stateReport(features: Converted[]): string {
+  const out: string[] = []
+  const list = (heading: string, items: string[]) => {
+    if (items.length > 0) out.push(`  ${heading}:`, ...items.map((item) => `    - ${item}`))
+  }
+
+  // A rules file can serve many features, so a rule is unused only if no
+  // feature that reads the file has a step for it.
+  const subjects = new Map<string, { title: string; rules: string; missing: string[]; reports: StateReport[] }>()
+  for (const { file, rules = '', config, blocks, results } of features) {
+    for (const { name, in: within = [] } of config.states ?? []) {
+      const key = JSON.stringify([resolve(rules), name])
+      const entry = subjects.get(key) ?? { title: name, rules, missing: within, reports: [] }
+      entry.missing = entry.missing.filter((block) => !blocks.includes(block))
+      subjects.set(key, entry)
+      const report = results.find((r) => r.diagram.title === name)?.report
+      if (!report) continue
+      entry.reports.push(report)
+
+      out.push(`State diagram "${name}" (${file}): ${report.withArrows} of ${report.scenarios} scenarios gave an arrow`)
+      list('No way out of these states', report.noWayOut)
+      list('No scenario shows how to get to these states', report.noWayIn)
+      list('Nothing changed', report.refused.map((r) => `${r.state}: ${r.event} (${r.scenario})`))
+      list('No step says what state this led to', report.unfinished.map((u) => `${u.event} (${u.scenario})`))
+      list('Steps without a rule between an event and the new state', report.skipped.map((s) => `${s.step} (${s.scenario})`))
+      list('Other scenarios without an arrow', report.withoutArrows)
+      list('Drawn from the start state, though a Given step has no rule', report.assumedStart)
+    }
+  }
+  for (const { title, rules, missing, reports } of subjects.values()) {
+    for (const block of missing) out.push(`State diagram "${title}" (${rules}): "in" names "${block}", but no feature has that Rule`)
+    if (reports.length === 0) out.push(`State diagram "${title}" (${rules}): not drawn, because no step it reads matches its rules`)
+    else list(`Rules of "${title}" that match no step`, reports[0]!.unusedRules.filter((rule) => reports.every((r) => r.unusedRules.includes(rule))))
+  }
+  return out.map((line) => `${line}\n`).join('')
+}
+
 function main(): number {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -106,16 +158,22 @@ function main(): number {
   if (diagramFiles.length > 0) {
     if (values.page) throw new Error('--page needs .feature files')
     const diagrams = diagramFiles.map((file) => named(file, () => parseMermaid(readFileSync(file, 'utf8'))))
-    const feature = toFeature(diagrams, loadConfig(values.rules, diagramFiles[0]!), { name: values.name })
+    const feature = toFeature(diagrams, loadConfig(values.rules, diagramFiles[0]!).config, { name: values.name })
     if (values.out) writeFileSync(values.out, feature)
     else process.stdout.write(feature)
     return 0
   }
 
   const features = files.map((file) => {
-    const config = loadConfig(values.rules, file)
-    return { file, diagrams: named(file, () => toDiagrams(readFileSync(file, 'utf8'), config, { uri: file })) }
+    const { config, file: rules } = loadConfig(values.rules, file)
+    return named(file, () => {
+      const source = readFileSync(file, 'utf8')
+      const results = toStateDiagrams(source, config.states, { uri: file })
+      const blocks = config.states ? parseFeature(source, file).flatMap((s) => s.rule ?? []) : []
+      return { file, rules, config, blocks, results, states: results.map((r) => r.diagram), diagrams: toDiagrams(source, config, { uri: file }) }
+    })
   })
+  process.stderr.write(stateReport(features))
 
   if (values.page) {
     const mermaid = values.mermaid ? readFileSync(values.mermaid, 'utf8') : undefined
@@ -123,13 +181,18 @@ function main(): number {
     return 0
   }
   if (!values.out) {
-    for (const { diagrams } of features) for (const diagram of diagrams) process.stdout.write(renderMermaid(diagram) + '\n')
+    for (const { states, diagrams } of features) {
+      for (const text of [...states.map(renderStateMermaid), ...diagrams.map(renderMermaid)]) process.stdout.write(text + '\n')
+    }
     return 0
   }
   // Names are chosen across all features, so none overwrites another's file.
-  const all = features.flatMap((f) => f.diagrams)
+  const all = features.flatMap((f) => [
+    ...f.states.map((d) => ({ title: d.title, text: renderStateMermaid(d) })),
+    ...f.diagrams.map((d) => ({ title: d.title, ...(d.rule ? { rule: d.rule } : {}), text: renderMermaid(d) })),
+  ])
   const names = fileNames(all)
-  for (const [i, diagram] of all.entries()) write(join(values.out, `${names[i]}.mmd`), renderMermaid(diagram))
+  for (const [i, { text }] of all.entries()) write(join(values.out, `${names[i]}.mmd`), text)
   return 0
 }
 

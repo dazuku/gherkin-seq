@@ -72,6 +72,9 @@ export function parseMermaid(source: string): Diagram {
     i++
     skipBlank()
   }
+  if (/^stateDiagram(-v2)?$/.test(lines[i]?.trim() ?? '')) {
+    throw new MermaidError(`Line ${i + 1}: a state diagram cannot be turned back into Gherkin, because it does not say which scenario each arrow came from`)
+  }
   if (lines[i]?.trim() !== 'sequenceDiagram') {
     throw new MermaidError(`Line ${i + 1}: expected "sequenceDiagram"`)
   }

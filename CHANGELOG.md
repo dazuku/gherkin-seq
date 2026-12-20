@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0
+
+- State diagrams: a `states:` section in the rules joins the scenarios of a
+  feature into one Mermaid state diagram per subject. They are written by the
+  command line, shown first on the page, and available as `toStateDiagrams`
+  and `renderStateMermaid` in JavaScript.
+- With state diagrams, the command line prints a report on stderr of what the
+  scenarios leave open, such as states with no way out.
+- The README no longer says that a conversion never loses anything. It lists
+  when the wording of steps can change on the way back.
+
+Features without a `states:` section give the same diagrams as before.
+
 ## 0.2.2
 
 - Fixed: a diagram or rules file with a very long run of spaces could take
