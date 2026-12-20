@@ -1,0 +1,19 @@
+states:
+  Order:
+    start: waiting for payment
+    rules:
+      # One step, two changes: the order is checked before the bank answers.
+      - step: 'When the shopper pays with a card the bank {answer:word}'
+        path:
+          - { event: shopper pays, state: checking the card }
+          - { event: 'bank {answer}' }
+      - step: 'When the shop hands it to the courier'
+        event: handed to the courier
+      - step: 'When the courier delivers it'
+        event: courier delivers
+      - step: 'When the shopper cancels'
+        event: shopper cancels
+      - step: 'Then the order is {state:string}'
+        state: '{state}'
+      - step: 'Then the order does not change'
+        state: same

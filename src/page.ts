@@ -1,5 +1,7 @@
 import type { Diagram, Element } from './model.js'
 import { renderMermaid } from './mermaid.js'
+import { renderStateMermaid } from './state-mermaid.js'
+import type { StateDiagram } from './states.js'
 
 /** The Mermaid build the page loads by default. The hash pins its content. */
 const MERMAID_URL = 'https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.min.js'
@@ -9,6 +11,8 @@ export interface PageFeature {
   /** Path shown in the list, e.g. `checkout/pay.feature`. */
   file: string
   diagrams: Diagram[]
+  /** Drawn before the others. */
+  states?: StateDiagram[]
 }
 
 export interface PageOptions {
@@ -66,7 +70,7 @@ const el = (tag, className, text) => {
   return node;
 };
 const ready = typeof mermaid !== 'undefined';
-if (ready) mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', maxTextSize: 1e6, theme: 'default', sequence: { useMaxWidth: false, wrap: true, width: 220 } });
+if (ready) mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', maxTextSize: 1e6, theme: 'default', sequence: { useMaxWidth: false, wrap: true, width: 220 }, state: { useMaxWidth: false } });
 
 let count = 0;
 let queue = Promise.resolve();
@@ -141,17 +145,16 @@ show();
 
 /** All diagrams on one HTML page, with a list of features and a search box. */
 export function renderPage(features: PageFeature[], options: PageOptions = {}): string {
+  // The heading shows the title, so leave out Mermaid's title block.
+  const untitled = (source: string) => source.replace(/^---\n[\s\S]*?\n---\n/, '')
   const data = features.map((f) => ({
     file: f.file,
-    diagrams: f.diagrams.map((d) => ({
-      title: d.title,
-      rule: d.rule ?? '',
-      arrows: countArrows(d.elements),
-      // The heading shows the title, so leave out Mermaid's title block.
-      source: renderMermaid(d).replace(/^---\n[\s\S]*?\n---\n/, ''),
-    })),
+    diagrams: [
+      ...(f.states ?? []).map((d) => ({ title: d.title, rule: 'State diagram', arrows: d.transitions.length, source: untitled(renderStateMermaid(d)) })),
+      ...f.diagrams.map((d) => ({ title: d.title, rule: d.rule ?? '', arrows: countArrows(d.elements), source: untitled(renderMermaid(d)) })),
+    ],
   }))
-  const title = escapeHtml(options.title ?? 'Sequence diagrams')
+  const title = escapeHtml(options.title ?? (features.some((f) => f.states?.length) ? 'Diagrams' : 'Sequence diagrams'))
   const library =
     options.mermaid === undefined
       ? `<script src="${MERMAID_URL}" integrity="${MERMAID_HASH}" crossorigin="anonymous"></script>`

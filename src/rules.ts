@@ -1,15 +1,10 @@
 import { parse as parseYaml } from 'yaml'
 import { isSafeId, type Arrow, type Element, type Keyword, type Message, type Participant } from './model.js'
+import { compileStep, escapeRegex, namesIn, PLACEHOLDER, RuleError, type StepPattern } from './pattern.js'
+import { parseStates, type StateSubject } from './states.js'
 
-/** Placeholder types, written `{name:type}` in a step pattern. */
-const TYPES: Record<string, string> = {
-  string: '"([^"]*)"',
-  int: '(-?\\d+)',
-  float: '(-?(?:\\d+(?:\\.\\d+)?|\\.\\d+))',
-  word: '(\\S+)',
-}
+export { RuleError }
 
-const PLACEHOLDER = /\{(\w+)(?::(\w+))?\}/g
 /** Matched against trimmed text. The `\S` keeps long runs of spaces fast. */
 const MESSAGE = /^(\{\w+\}|\w+)\s*(-->>|->>)\s*(\{\w+\}|\w+)\s*:\s*(\S.*)$/
 /** As `MESSAGE`, but `*` may stand for a participant. */
@@ -25,14 +20,7 @@ interface MessageTemplate {
 /** The side of the message a late check is drawn on. */
 export type Where = 'after' | 'before'
 
-export interface Rule {
-  /** Used when generating Gherkin. Matching ignores the keyword. */
-  keyword: Keyword
-  pattern: string
-  regex: RegExp
-  names: string[]
-  /** Placeholder name to its type. */
-  types: Record<string, string>
+export interface Rule extends StepPattern {
   messages: MessageTemplate[]
   /** Draw the messages beside the last earlier message like `near`. */
   place?: { where: Where; near: MessageTemplate }
@@ -44,41 +32,13 @@ export interface Config {
   plugins: string[]
   /** Draw the scenarios of one `Rule:` as `alt` branches of a single diagram. */
   mergeRules: boolean
-}
-
-export class RuleError extends Error {}
-
-const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-function namesIn(template: string): string[] {
-  return [...template.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!)
+  /** What to draw state diagrams of, from the `states:` section. */
+  states?: StateSubject[]
 }
 
 export function compileRule(step: string, messages: string[], place?: { where: Where; near: string }): Rule {
-  const head = /^(Given|When|Then)\s+(\S.*)$/.exec(step.trim())
-  if (!head) throw new RuleError(`Rule step must start with Given, When or Then: "${step}"`)
-  const keyword = head[1] as Keyword
-  const pattern = head[2]!
-
-  const names: string[] = []
-  const types: Record<string, string> = {}
-  let source = ''
-  let last = 0
-  for (const m of pattern.matchAll(PLACEHOLDER)) {
-    const [whole, name, type] = m
-    if (!type) throw new RuleError(`Placeholder {${name}} needs a type, e.g. {${name}:string}, in "${step}"`)
-    const fragment = TYPES[type]
-    if (!fragment) {
-      throw new RuleError(`Unknown placeholder type "${type}" in "${step}". Use one of: ${Object.keys(TYPES).join(', ')}`)
-    }
-    if (names.includes(name!)) throw new RuleError(`Placeholder {${name}} is used twice in "${step}"`)
-    names.push(name!)
-    types[name!] = type
-    source += escapeRegex(pattern.slice(last, m.index)) + fragment
-    last = m.index + whole.length
-  }
-  source += escapeRegex(pattern.slice(last))
-
+  const compiled = compileStep(step)
+  const { names } = compiled
   if (messages.length === 0) throw new RuleError(`Rule "${step}" has no messages`)
   const templates = messages.map((line): MessageTemplate => {
     const m = MESSAGE.exec(line.trim())
@@ -113,7 +73,7 @@ export function compileRule(step: string, messages: string[], place?: { where: W
     }
   }
 
-  return { keyword, pattern, regex: new RegExp(`^${source}$`), names, types, messages: templates, ...(place && near ? { place: { where: place.where, near } } : {}) }
+  return { ...compiled, messages: templates, ...(place && near ? { place: { where: place.where, near } } : {}) }
 }
 
 /** Built-in rules that apply when no user rule matches. */
@@ -132,6 +92,7 @@ export function parseConfig(yamlText: string): Config {
     rules?: { step?: unknown; messages?: unknown; after?: unknown; before?: unknown }[]
     use?: string[]
     mergeRules?: unknown
+    states?: unknown
   }
 
   const participants = Object.entries(raw.participants ?? {}).map(([id, p]): Participant => {
@@ -164,7 +125,8 @@ export function parseConfig(yamlText: string): Config {
   }
 
   if (raw.mergeRules !== undefined && typeof raw.mergeRules !== 'boolean') throw new RuleError('"mergeRules" must be true or false')
-  return { participants, rules, plugins: raw.use ?? [], mergeRules: raw.mergeRules ?? false }
+  const states = parseStates(raw.states)
+  return { participants, rules, plugins: raw.use ?? [], mergeRules: raw.mergeRules ?? false, ...(states.length > 0 ? { states } : {}) }
 }
 
 export interface Match {

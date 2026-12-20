@@ -1,13 +1,14 @@
 {
   "name": "gherkin-seq",
   "version": "0.2.2",
-  "description": "Convert between Gherkin feature files and UML sequence diagrams (Mermaid), in both directions",
+  "description": "Convert between Gherkin feature files and UML sequence diagrams (Mermaid), in both directions, and join scenarios into state diagrams",
   "keywords": [
     "gherkin",
     "cucumber",
     "bdd",
     "uml",
     "sequence-diagram",
+    "state-diagram",
     "mermaid",
     "living-documentation"
   ],

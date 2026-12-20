@@ -2,9 +2,10 @@
 
 Each folder holds a feature file, its `rules.yml` (if any) and the Mermaid
 diagrams the library should produce in `expected/`. Read in the other
-direction, each diagram plus the rules should produce the feature file.
+direction, each of those plus the rules should produce the feature file. State
+diagrams are in `expected-states/` and are not read back.
 
-All eight examples pass in the implementation, and every expected diagram here
+All nine examples pass in the implementation, and every expected diagram here
 renders in Mermaid 12.4.
 
 | Folder | What it pins down |
@@ -17,6 +18,7 @@ renders in Mermaid 12.4.
 | `06-http-stateful` | The paper's HTTP steps, handled by the built-in `http` plugin because rules cannot express them |
 | `07-arguments` | A data table and a doc string, each drawn as a note after its step |
 | `08-checked-later` | `after`: requests checked at the end, drawn where they happened |
+| `09-states` | `states`: scenarios joined into one state diagram, in `expected-states/` |
 
 ## Conventions the examples assume
 

@@ -52,6 +52,28 @@ describe('command line', () => {
     expect(offline).toContain('<script>var mermaid = "<\\/script>\\x3c!--$&"</script>')
   })
 
+  it('adds state diagrams, and reports what is open without touching the output', () => {
+    const states = `states: { Door: { start: closed, rules: [{ step: 'When push', event: push, state: open }, { step: 'When pull', event: pull }] }, Window: { start: shut, rules: [{ step: 'When lift', event: lift }] } }`
+    mkdirSync(join(dir, 'doors'))
+    writeFileSync(join(dir, 'doors', 'rules.yml'), states)
+    writeFileSync(join(dir, 'doors', 'a.feature'), 'Feature: f\n  Scenario: Door\n    When push\n')
+    writeFileSync(join(dir, 'doors', 'b.feature'), 'Feature: f\n  Scenario: s\n    When something else\n')
+    const { stdout, stderr, status } = run('doors')
+    expect(status).toBe(0)
+    expect(stdout.match(/^(state|sequence)Diagram.*/gm)).toEqual(['stateDiagram-v2', 'sequenceDiagram', 'sequenceDiagram'])
+    expect(stderr).toMatch(/State diagram "Door" \(doors\/a\.feature\): 1 of 1 scenarios gave an arrow\n {2}No way out of these states:\n {4}- open\n/)
+    expect(stderr).toMatch(/State diagram "Window" \(doors\/rules\.yml\): not drawn/)
+    expect(stderr).toMatch(/Rules of "Door" that match no step:\n {4}- When pull/)
+    expect(run('specs').stderr).toBe('')
+    // One rules file, reached by a relative and an absolute path.
+    expect(run('doors/b.feature', join(dir, 'doors', 'a.feature')).stderr.match(/Rules of "Door"/g)).toHaveLength(1)
+    writeFileSync(join(dir, 'in.yml'), 'states: { Door: { start: closed, in: [Typo], rules: [{ step: "When push", event: push, state: open }] } }')
+    expect(run('doors/a.feature', '-r', 'in.yml').stderr).toMatch(/"in" names "Typo", but no feature has that Rule/)
+    expect(run('doors', '-o', 'doors-out').status).toBe(0)
+    expect(readdirSync(join(dir, 'doors-out')).sort()).toEqual(['door-2.mmd', 'door.mmd', 's.mmd'])
+    expect(run('doors-out/door.mmd').stderr).toMatch(/door\.mmd: Line 4: a state diagram cannot be turned back/)
+  })
+
   it('says which file is wrong, and rejects options that do not go together', () => {
     writeFileSync(join(dir, 'bad.feature'), 'Feature: f\n  Scenario: s\n    When go\n')
     writeFileSync(join(dir, 'bad.rules.yml'), `rules: [{ step: 'go', messages: ['A->>B: x'] }]`)

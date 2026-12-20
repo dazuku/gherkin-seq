@@ -1,0 +1,10 @@
+---
+title: Shopper pays after a declined card
+---
+sequenceDiagram
+    participant System
+    Note over System: When the shopper pays with a card the bank declines
+    Note over System: Then the order is "waiting for payment"
+    Note over System: Then the page suggests another card
+    Note over System: When the shopper pays with a card the bank accepts
+    Note over System: Then the order is "paid"

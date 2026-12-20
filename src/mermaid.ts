@@ -9,6 +9,11 @@ function yamlScalar(text: string): string {
   return /^[\w(][\w ().,-]*$/.test(text) ? text : JSON.stringify(text)
 }
 
+/** The lines that give a diagram its title. */
+export function titleBlock(title: string): string[] {
+  return ['---', `title: ${yamlScalar(title)}`, '---']
+}
+
 /**
  * Mermaid reads `;` as a statement separator, `#` as the start of an entity
  * code and `<br/>` as a line break, and it trims text. Entity codes such as
@@ -71,7 +76,7 @@ export function renderMermaid(diagram: Diagram): string {
   const last = participants[participants.length - 1]!.id
   const span = first === last ? first : `${first},${last}`
 
-  const out = ['---', `title: ${yamlScalar(diagram.title)}`, '---', 'sequenceDiagram']
+  const out = [...titleBlock(diagram.title), 'sequenceDiagram']
   if (diagram.tags.length > 0) out.push(`${INDENT}%% tags: ${diagram.tags.join(' ')}`)
   if (diagram.rule) out.push(`${INDENT}%% rule: ${diagram.rule}`)
   for (const p of participants) {
@@ -95,7 +100,7 @@ function shorten(name: string): string {
 }
 
 /** A file name per diagram, unique even when two rules share a scenario title. */
-export function fileNames(diagrams: Diagram[]): string[] {
+export function fileNames(diagrams: { title: string; rule?: string }[]): string[] {
   const plain = diagrams.map((d) => slug(d.title) || 'diagram')
   const named = plain.map((name, i) =>
     plain.indexOf(name) !== plain.lastIndexOf(name) && diagrams[i]!.rule ? `${slug(diagrams[i]!.rule!)}-${name}` : name,

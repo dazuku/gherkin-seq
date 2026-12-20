@@ -1,0 +1,11 @@
+---
+title: Shopper pays and gets the order
+---
+sequenceDiagram
+    participant System
+    Note over System: When the shopper pays with a card the bank accepts
+    Note over System: Then the order is "paid"
+    Note over System: When the shop hands it to the courier
+    Note over System: Then the order is "on its way"
+    Note over System: When the courier delivers it
+    Note over System: Then the order is "delivered"
