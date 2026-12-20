@@ -272,6 +272,21 @@ npm install --save-dev mermaid
 npx gherkin-seq features --page diagrams.html --mermaid node_modules/mermaid/dist/mermaid.min.js
 ```
 
+## Plan a feature with Claude Code
+
+This repository is also a [Claude Code](https://claude.com/claude-code) plugin
+with one skill, `plan-with-diagrams`. When you plan a feature, Claude writes it
+as scenarios, shows you every diagram drawn from them, and starts building only
+after you approve.
+
+```
+/plugin marketplace add dazuku/gherkin-seq
+/plugin install gherkin-seq@gherkin-seq
+```
+
+It starts on its own when you ask Claude to plan or build a feature. You can also
+call it with `/gherkin-seq:plan-with-diagrams`.
+
 ## JavaScript API
 
 ```js
