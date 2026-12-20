@@ -1,6 +1,6 @@
 {
   "name": "gherkin-seq",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Convert between Gherkin feature files and UML sequence diagrams (Mermaid), in both directions, and join scenarios into state diagrams",
   "keywords": [
     "gherkin",

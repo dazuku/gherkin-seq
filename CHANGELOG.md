@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - State diagrams: a `states:` section in the rules joins the scenarios of a
   feature into one Mermaid state diagram per subject. They are written by the
