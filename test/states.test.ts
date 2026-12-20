@@ -160,6 +160,12 @@ describe('state diagrams as Mermaid', () => {
     expect(render(['a', 'lonely'])).toContain('\n    lonely\n')
   })
 
+  it('names a state with a very long run of underscores quickly', () => {
+    const start = performance.now()
+    expect(render([`a${'_'.repeat(200_000)}!`])).toContain(' as a\n')
+    expect(performance.now() - start).toBeLessThan(1000)
+  })
+
   it('cannot be read back, and says why', () => {
     expect(() => parseMermaid(render(['a']))).toThrow(/Line 4: a state diagram cannot be turned back into Gherkin/)
   })

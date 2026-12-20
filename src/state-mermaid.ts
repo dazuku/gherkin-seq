@@ -26,8 +26,8 @@ function idsFor(states: string[]): Map<string, string> {
   // States that can be their own id go first, so no other state takes it.
   const plain = (state: string) => /^[a-z](?:\w*[a-z\d])?$/i.test(state) && !RESERVED.has(state.toLowerCase())
   for (const state of [...states.filter(plain), ...states.filter((s) => !plain(s))]) {
-    const words = state.replace(/\W+/g, '_').replace(/^_+|_+$/g, '')
-    const base = plain(words) ? words : `s_${words}`.replace(/_$/, '')
+    const words = plain(state) ? state : state.split(/[\W_]+/).filter(Boolean).join('_')
+    const base = plain(words) ? words : ['s', words].filter(Boolean).join('_')
     let id = base
     for (let n = 2; taken.has(id); n++) id = `${base}_${n}`
     taken.add(id)
