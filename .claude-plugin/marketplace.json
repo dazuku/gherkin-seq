@@ -1,0 +1,8 @@
+{
+  "name": "gherkin-seq",
+  "description": "Claude Code skills that come with gherkin-seq",
+  "owner": { "name": "Daniel Daza", "url": "https://github.com/dazuku" },
+  "plugins": [
+    { "name": "gherkin-seq", "source": "./", "description": "Plan a feature as Gherkin scenarios, approve its diagrams, then build it" }
+  ]
+}

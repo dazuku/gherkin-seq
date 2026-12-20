@@ -1,0 +1,10 @@
+{
+  "name": "gherkin-seq",
+  "version": "0.1.0",
+  "description": "Plan a feature as Gherkin scenarios, approve its diagrams, then build it",
+  "author": { "name": "Daniel Daza", "url": "https://github.com/dazuku" },
+  "homepage": "https://github.com/dazuku/gherkin-seq#plan-a-feature-with-claude-code",
+  "repository": "https://github.com/dazuku/gherkin-seq",
+  "license": "MIT",
+  "keywords": ["gherkin", "planning", "sequence-diagram", "state-diagram", "mermaid"]
+}
