@@ -162,7 +162,7 @@ describe('state diagrams as Mermaid', () => {
 
   it('names a state with a very long run of underscores quickly', () => {
     const start = performance.now()
-    expect(render([`a${'_'.repeat(200_000)}!`])).toContain(' as a\n')
+    expect(render([`a${'_'.repeat(200_000)}b!`])).toContain(' as a_b\n')
     expect(performance.now() - start).toBeLessThan(1000)
   })
 
